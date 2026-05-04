@@ -1,0 +1,150 @@
+import sqlite3
+import datetime
+import matplotlib.pyplot as plt
+
+DB_NAME = "expenses.db"
+
+
+# ---------- Initialize Database ----------
+def init_db():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT,
+        category TEXT,
+        amount REAL,
+        date TEXT
+    )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+# ---------- Add Transaction ----------
+def add_transaction():
+    t_type = input("Enter type (income/expense): ").lower()
+    category = input("Enter category: ")
+
+    try:
+        amount = float(input("Enter amount: "))
+    except ValueError:
+        print("Invalid amount!")
+        return
+
+    date = datetime.date.today()
+
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+    INSERT INTO transactions (type, category, amount, date)
+    VALUES (?, ?, ?, ?)
+    """, (t_type, category, amount, str(date)))
+
+    conn.commit()
+    conn.close()
+
+    print("Transaction added!")
+
+
+# ---------- View Transactions ----------
+def view_transactions():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM transactions")
+    rows = cursor.fetchall()
+
+    if not rows:
+        print("\nNo transactions found.")
+    else:
+        print("\n--- Transactions ---")
+        for row in rows:
+            print(row)
+
+    conn.close()
+
+
+# ---------- Show Summary ----------
+def show_summary():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT SUM(amount) FROM transactions WHERE type='income'")
+    income = cursor.fetchone()[0] or 0
+
+    cursor.execute("SELECT SUM(amount) FROM transactions WHERE type='expense'")
+    expense = cursor.fetchone()[0] or 0
+
+    print("\n--- Summary ---")
+    print(f"Total Income : {income}")
+    print(f"Total Expense: {expense}")
+    print(f"Balance      : {income - expense}")
+
+    conn.close()
+
+
+# ---------- Show Chart ----------
+def show_chart():
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+    SELECT category, SUM(amount)
+    FROM transactions
+    WHERE type='expense'
+    GROUP BY category
+    """)
+
+    data = cursor.fetchall()
+    conn.close()
+
+    if not data:
+        print("No data to display.")
+        return
+
+    categories = [row[0] for row in data]
+    amounts = [row[1] for row in data]
+
+    plt.figure()
+    plt.pie(amounts, labels=categories, autopct='%1.1f%%')
+    plt.title("Expenses by Category")
+    plt.show()
+
+
+# ---------- Main Menu ----------
+def main():
+    init_db()
+
+    while True:
+        print("\n=== Expense Tracker ===")
+        print("1. Add Transaction")
+        print("2. View Transactions")
+        print("3. Show Summary")
+        print("4. Show Chart")
+        print("5. Exit")
+
+        choice = input("Enter choice: ")
+
+        if choice == '1':
+            add_transaction()
+        elif choice == '2':
+            view_transactions()
+        elif choice == '3':
+            show_summary()
+        elif choice == '4':
+            show_chart()
+        elif choice == '5':
+            print("Goodbye!")
+            break
+        else:
+            print("Invalid choice!")
+
+
+# ---------- Run ----------
+if __name__ == "__main__":
+    main()
